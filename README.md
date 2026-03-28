@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# WildLens
 
-## Getting Started
+Redesigned wildlife sighting app: map, feed, posts with GPS + species, comments, likes, and optional Flask ML check. Built with **Next.js 14**, **Tailwind CSS**, **Prisma**, and **NextAuth**.
 
-First, run the development server:
+The older **Trackur-main** project in this repo is kept for reference; **this folder (`wildlens/`) is the new UI and codebase.**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The database is **SQLite** — a single file `prisma/dev.db` on your machine. No Postgres, no cloud DB, no credentials to connect.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Copy environment variables:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   cp .env.example .env
+   ```
 
-## Learn More
+   Default `DATABASE_URL` is `file:./dev.db` (leave it). Set `NEXTAUTH_SECRET` to something random. Add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` for the map.
 
-To learn more about Next.js, take a look at the following resources:
+2. Install and create the local DB:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   npm install
+   npx prisma migrate dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. Run the dev server:
 
-## Deploy on Vercel
+   ```bash
+   npm run dev
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   Open [http://localhost:3000](http://localhost:3000) (redirects to `/map`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. **Optional:** Flask classifier for `/api/ml/*` — run the `Trackur-main/flask` service or point `FLASK_SERVER_URL` at your ML API. Without it, the ML proxy returns a dev fallback when the model is missing.
+
+## Features (parity with Trackur)
+
+- Sign up / log in (credentials)
+- Map with filters (species, time window), markers, directions
+- Feed grid and post detail with likes and comments
+- New post: EXIF GPS, caption, species, ML gate via `/api/ml/predict`
+- Profile and avatar upload
+- Terms page
+
+## Design
+
+- Fraunces + DM Sans typography, forest/sage palette, soft cards and floating bottom navigation
+- Responsive layout; map shows a clear message if the Maps API key is missing

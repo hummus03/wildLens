@@ -1,0 +1,64 @@
+// Local file database — no Postgres or external server required.
+// DATABASE_URL="file:./dev.db" (path is relative to this schema file → prisma/dev.db)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model UserToLikedPost {
+  user   User @relation(fields: [userId], references: [id])
+  post   Post @relation(fields: [postId], references: [id])
+  userId Int
+  postId Int
+
+  @@id([userId, postId])
+}
+
+model User {
+  id             Int               @id @default(autoincrement())
+  username       String            @unique
+  password       String
+  profilePicture String?
+  liked_posts    UserToLikedPost[]
+  // Stored as JSON text (SQLite has no native int[]); app parses to number[]
+  liked_comments String @default("[]")
+  posts          Post[]
+  role           String            @default("USER")
+  comments       Comment[]
+}
+
+model Post {
+  id         Int               @id @default(autoincrement())
+  picture    String
+  caption    String
+  timestamp  DateTime
+  latitude   Float
+  longitude  Float
+  user       User              @relation(fields: [userId], references: [id])
+  userId     Int
+  animal     Animal            @relation(fields: [animalName], references: [name])
+  likedBy    UserToLikedPost[]
+  animalName String
+  comments   Comment[]
+}
+
+model Animal {
+  name  String @id
+  posts Post[]
+}
+
+model Comment {
+  id         Int      @id @default(autoincrement())
+  timestamp  DateTime
+  comment    String
+  like_count Int      @default(0)
+  post       Post     @relation(fields: [postId], references: [id])
+  postId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+}
