@@ -8,7 +8,7 @@ import {
 } from "react";
 import exifr from "exifr";
 import { useSession } from "next-auth/react";
-import { redirect, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Loader2, RefreshCw, ImagePlus } from "lucide-react";
 import type { Animal } from "@/app/types";
 
@@ -40,11 +40,11 @@ async function readGpsFromImage(
 
 export default function NewPostPage() {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
-  if (!session) {
-    redirect("/login");
-  }
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace("/login");
+  }, [status, router]);
 
   const [uploadedImg, setUploadedImage] = useState<File | null>(null);
   const [lat, setLat] = useState<number | null>(null);

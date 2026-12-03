@@ -9,6 +9,11 @@ const nextConfig = {
       },
     ],
   },
+  // Files in /public that exist at build time are served first; uploads added
+  // later fall through to this rewrite and are streamed by the API route.
+  async rewrites() {
+    return [{ source: "/uploads/:file", destination: "/api/uploads/:file" }];
+  },
   webpack: (config, { isServer }) => {
     if (!isServer) {
       config.resolve.fallback = { ...config.resolve.fallback, fs: false };

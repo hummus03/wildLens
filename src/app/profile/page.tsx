@@ -4,25 +4,28 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { redirect, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
 
 export default function ProfilePage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [photos, setPhotos] = useState<
     { id: number; url: string; title: string }[]
   >([]);
   const [loading, setLoading] = useState(true);
 
-  if (!session) {
-    redirect("/login");
-  }
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace("/login");
+  }, [status, router]);
+
+  const userId = session?.user?.id;
 
   useEffect(() => {
+    if (!userId) return;
     (async () => {
       try {
-        const res = await fetch(`/api/profile?userId=${session.user.id}`);
+        const res = await fetch(`/api/profile?userId=${userId}`);
         const data = await res.json();
         if (data.posts && Array.isArray(data.posts)) {
           setPhotos(
@@ -41,7 +44,15 @@ export default function ProfilePage() {
         setLoading(false);
       }
     })();
-  }, [session.user.id]);
+  }, [userId]);
+
+  if (!session) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-accent" />
+      </div>
+    );
+  }
 
   const updatePhoto = async (file: File) => {
     const fd = new FormData();

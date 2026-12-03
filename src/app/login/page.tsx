@@ -1,17 +1,17 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { signIn, useSession } from "next-auth/react";
-import { redirect, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 export default function LoginPage() {
   const [error, setError] = useState(false);
   const { status } = useSession();
   const router = useRouter();
 
-  if (status === "authenticated") {
-    redirect("/map");
-  }
+  useEffect(() => {
+    if (status === "authenticated") router.replace("/map");
+  }, [status, router]);
 
   async function handleSignin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
