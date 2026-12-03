@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WildLens — Wildlife sightings, mapped</title>
+<meta name="description" content="WildLens is a community app for sharing wildlife sightings. Snap a photo, and its GPS data pins it to a shared map that anyone can explore.">
+<meta property="og:title" content="WildLens — Wildlife sightings, mapped">
+<meta property="og:description" content="Snap a photo, and its GPS data pins the sighting to a shared map. Built with Next.js, Prisma and an optional ML wildlife check.">
+<meta property="og:image" content="og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f2eb;
+    --fg: #14221a;
+    --card: #ffffff;
+    --line: rgba(20, 34, 26, 0.09);
+    --muted: #5c6b62;
+    --accent: #2d6a4f;
+    --accent-2: #40916c;
+    --accent-soft: #d8eadf;
+    --sand: #e9e3d3;
+    --shadow: 0 4px 24px -4px rgba(20,34,26,.12), 0 8px 16px -8px rgba(20,34,26,.08);
+    --shadow-lg: 0 30px 60px -20px rgba(20,34,26,.35), 0 12px 24px -12px rgba(20,34,26,.2);
+    --map-land: #e6ecdf;
+    --map-park: #cfe1c6;
+    --map-water: #bcd9e4;
+    --map-road: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1712; --fg: #e8ebe9; --card: #1a2420; --line: rgba(255,255,255,.08);
+      --muted: #9ca8a2; --accent: #52b788; --accent-2: #74c69d; --accent-soft: #1f3a2d; --sand: #1d2822;
+      --shadow: 0 4px 24px -4px rgba(0,0,0,.5); --shadow-lg: 0 30px 60px -20px rgba(0,0,0,.7);
+      --map-land: #1c2621; --map-park: #233a2c; --map-water: #1b3440; --map-road: #2c3832;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1712; --fg: #e8ebe9; --card: #1a2420; --line: rgba(255,255,255,.08);
+    --muted: #9ca8a2; --accent: #52b788; --accent-2: #74c69d; --accent-soft: #1f3a2d; --sand: #1d2822;
+    --shadow: 0 4px 24px -4px rgba(0,0,0,.5); --shadow-lg: 0 30px 60px -20px rgba(0,0,0,.7);
+    --map-land: #1c2621; --map-park: #233a2c; --map-water: #1b3440; --map-road: #2c3832;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 400 17px/1.6 "DM Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  }
+  h1, h2, h3 { font-family: "Fraunces", Georgia, serif; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0; }
+  p { margin: 0; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .muted { color: var(--muted); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 88px 0 64px; overflow: hidden; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-family: "Fraunces", serif; font-weight: 600; font-size: 22px; margin-bottom: 36px; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 11px; background: var(--accent); display: grid; place-items: center; box-shadow: var(--shadow); }
+  .hero h1 { font-size: clamp(40px, 6vw, 68px); }
+  .hero h1 em { font-style: italic; color: var(--accent); font-weight: 500; }
+  .hero .lede { font-size: 19px; color: var(--muted); margin-top: 22px; max-width: 30em; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px; font-weight: 500; font-size: 15px; text-decoration: none; transition: transform .15s, background .15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: var(--shadow); }
+  :root[data-theme="dark"] .btn-primary { color: #0f1712; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary { color: #0f1712; } }
+  .btn-ghost { border: 1px solid var(--line); background: var(--card); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 36px; }
+  .chip { font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+
+  .hero-art { position: relative; height: 560px; }
+  .hero-art .phone { position: absolute; }
+  .hero-art .p1 { left: 4%; top: 30px; transform: rotate(-5deg); z-index: 2; }
+  .hero-art .p2 { right: 2%; top: 0; transform: rotate(4deg); z-index: 1; }
+
+  /* ---------- Phone mockup ---------- */
+  .phone { width: 260px; height: 530px; border-radius: 42px; background: #0d1410; padding: 10px; box-shadow: var(--shadow-lg); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 33px; overflow: hidden; background: #f4f2eb; color: #14221a; font-size: 11px; display: flex; flex-direction: column; }
+  .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 80px; height: 22px; border-radius: 20px; background: #0d1410; z-index: 5; }
+  .app-head { padding: 38px 16px 10px; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,.85); border-bottom: 1px solid rgba(20,34,26,.06); }
+  .app-head b { font-family: "Fraunces", serif; font-size: 15px; font-weight: 600; }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,#95d5b2,#2d6a4f); }
+  .app-body { flex: 1; position: relative; overflow: hidden; }
+  .tabbar { display: flex; justify-content: space-around; padding: 8px 6px 14px; background: rgba(255,255,255,.95); border-top: 1px solid rgba(20,34,26,.06); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9px; color: #5c6b62; font-weight: 500; }
+  .tab.on { color: #2d6a4f; }
+  .tab svg { width: 17px; height: 17px; }
+
+  /* map screen — kept light inside the device regardless of theme, like the real app in daylight */
+  .map { position: absolute; inset: 0; background: #e6ecdf; }
+  .map svg.terrain { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .filters { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; z-index: 3; }
+  .filters span { background: #fff; border-radius: 999px; padding: 5px 9px; font-weight: 500; box-shadow: 0 2px 8px rgba(0,0,0,.08); white-space: nowrap; }
+  .filters span.on { background: #2d6a4f; color: #fff; }
+  .pin { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -100%); z-index: 2; }
+  .pin div { width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #2d6a4f; border: 2.5px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,.25); display: grid; place-items: center; }
+  .pin i { transform: rotate(45deg); font-style: normal; font-size: 13px; line-height: 1; }
+  .pin.alt div { background: #bc6c25; }
+  .pin.alt2 div { background: #457b9d; }
+  .popup { position: absolute; left: 12px; right: 12px; bottom: 12px; background: #fff; border-radius: 18px; padding: 9px; display: flex; gap: 10px; align-items: center; box-shadow: 0 10px 24px rgba(0,0,0,.18); z-index: 4; }
+  .popup .thumb { width: 52px; height: 52px; border-radius: 12px; flex: none; }
+  .popup > span:nth-child(2) { min-width: 0; flex: 1; }
+  .popup b, .popup small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .popup b { font-size: 13px; }
+  .popup small { color: #5c6b62; font-size: 10px; }
+  .popup .go { flex: none; margin-left: auto; background: #2d6a4f; color: #fff; border-radius: 999px; padding: 6px 10px; font-weight: 600; font-size: 10px; }
+
+  /* "photo" tiles: illustrated, so no stock images are needed */
+  .ph { position: relative; overflow: hidden; }
+  .ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.35), transparent 55%); }
+  .ph-fox   { background: radial-gradient(circle at 70% 25%, #ffe8b0 0 12%, transparent 13%), linear-gradient(170deg,#f2c28a,#c96a32 55%,#5a3a1f); }
+  .ph-heron { background: radial-gradient(circle at 25% 30%, #fff8e1 0 10%, transparent 11%), linear-gradient(180deg,#a9d3e0,#5f9fb5 60%,#2f5d6b); }
+  .ph-deer  { background: radial-gradient(ellipse at 50% 110%, #3c6e47 0 45%, transparent 46%), linear-gradient(180deg,#dfe9c8,#8fb07a 60%,#43663f); }
+  .ph-owl   { background: radial-gradient(circle at 60% 30%, #f6f0d8 0 9%, transparent 10%), linear-gradient(180deg,#30455a,#1c2b39 60%,#0f1a22); }
+  .ph-bfly  { background: radial-gradient(circle at 40% 45%, #ffd166 0 14%, transparent 15%), linear-gradient(160deg,#f7d6e0,#b8d8a8 60%,#5d8b4f); }
+  .ph-turtle{ background: radial-gradient(ellipse at 50% 70%, #6b8f3e 0 22%, transparent 23%), linear-gradient(180deg,#bfe3d6,#6fb3a0 55%,#2c6e5e); }
+  .ph .sil { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); width: 58%; opacity: .9; z-index: 1; }
+
+  .feed { padding: 12px; }
+  .feed h4 { font-family: "Fraunces", serif; font-size: 18px; margin: 0 0 2px; }
+  .feed .sub { color: #5c6b62; font-size: 10px; margin-bottom: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fcard { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px -6px rgba(20,34,26,.2); }
+  .fcard .ph { aspect-ratio: 4/5; }
+  .fcard div.meta { padding: 6px 8px 8px; }
+  .fcard div.meta b { font-size: 11px; display: block; }
+  .fcard div.meta small { color: #5c6b62; font-size: 9px; }
+
+  .newpost { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+  .newpost h4 { font-family: "Fraunces", serif; font-size: 18px; margin: 0; }
+  .np-photo { height: 170px; border-radius: 16px; }
+  .gps { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(255,255,255,.92); border-radius: 999px; padding: 4px 8px; font-weight: 600; font-size: 9.5px; display: inline-flex; gap: 4px; align-items: center; }
+  .field { background: #fff; border: 1px solid rgba(20,34,26,.1); border-radius: 12px; padding: 7px 10px; }
+  .field small { display: block; color: #5c6b62; font-size: 9px; }
+  .ok { display: flex; align-items: center; gap: 6px; background: #d8eadf; color: #1b4332; border-radius: 12px; padding: 7px 10px; font-weight: 600; }
+  .submit { background: #2d6a4f; color: #fff; text-align: center; border-radius: 999px; padding: 9px; font-weight: 600; font-size: 12px; }
+
+  /* ---------- Sections ---------- */
+  section { padding: 88px 0; }
+  .section-head { max-width: 640px; margin-bottom: 48px; }
+  .section-head h2 { font-size: clamp(30px, 4vw, 44px); margin-top: 12px; }
+  .section-head p { margin-top: 14px; color: var(--muted); font-size: 18px; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 28px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 20px; }
+  .step .phone { width: 220px; height: 450px; border-radius: 36px; padding: 8px; margin: 0 auto; box-shadow: var(--shadow); }
+  .step .screen { border-radius: 29px; }
+  .step-num { font-family: "Fraunces", serif; font-size: 15px; color: var(--accent); font-weight: 600; }
+  .step h3 { font-size: 24px; margin-top: 4px; }
+  .step p { color: var(--muted); margin-top: 8px; font-size: 16px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .feature { padding: 26px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
+  .ficon { width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin-bottom: 18px; }
+  .ficon svg { width: 22px; height: 22px; }
+  .feature h3 { font-size: 20px; }
+  .feature p { color: var(--muted); margin-top: 8px; font-size: 15.5px; }
+
+  .band { background: var(--sand); border-radius: 36px; padding: 56px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; }
+  .stack { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stack div { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .stack b { display: block; font-size: 16px; }
+  .stack span { color: var(--muted); font-size: 14px; }
+  .arch { margin-top: 22px; font-size: 15px; color: var(--muted); }
+  .arch li { margin-bottom: 8px; }
+  .arch code { font-size: 13px; background: var(--card); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+
+  .closing { text-align: center; padding: 96px 0 72px; }
+  .closing h2 { font-size: clamp(32px, 5vw, 54px); max-width: 14em; margin: 0 auto; }
+  .closing p { color: var(--muted); margin: 16px auto 0; max-width: 34em; font-size: 18px; }
+  .closing .cta-row { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 920px) {
+    .hero-grid, .band { grid-template-columns: 1fr; }
+    .hero { padding-top: 56px; }
+    .hero-art { height: 520px; max-width: 520px; margin: 0 auto; width: 100%; }
+    .steps, .features { grid-template-columns: 1fr; }
+    .step { max-width: 460px; margin: 0 auto; width: 100%; }
+    .features { grid-template-columns: 1fr 1fr; }
+    .band { padding: 36px 28px; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 0 16px; }
+    section { padding: 64px 0; }
+    .features, .stack { grid-template-columns: 1fr; }
+    .hero-art { height: 470px; }
+    .hero-art .phone { width: 210px; height: 430px; border-radius: 34px; padding: 8px; }
+    .hero-art .screen { border-radius: 27px; }
+    .hero-art .p1 { left: 0; }
+    .hero-art .p2 { right: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pin { animation: drop .6s cubic-bezier(.3,1.4,.6,1) both; }
+    .pin:nth-of-type(2) { animation-delay: .15s; } .pin:nth-of-type(3) { animation-delay: .3s; }
+    .pin:nth-of-type(4) { animation-delay: .45s; } .pin:nth-of-type(5) { animation-delay: .6s; }
+    @keyframes drop { from { opacity: 0; transform: translate(-50%, -160%); } to { opacity: 1; transform: translate(-50%, -100%); } }
+  }
+</style>
+</head>
+<body>
+
+<!-- Reusable SVG symbols (icons + simple animal silhouettes) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.1 6 9.9 4 4 6.3v13.7l5.9-2.3 4.2 2 5.9-2.3V3.7z"/><path d="M9.9 4v13.7M14.1 6v14"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></symbol>
+    <symbol id="i-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.2-6"/></symbol>
+    <!-- silhouettes -->
+    <symbol id="s-fox" viewBox="0 0 100 60"><path fill="#2a1a0e" d="M8 48c6-2 12-10 22-12l6-14 4 10c8-2 22-2 32 2 8 3 14 2 20-4-2 10-10 14-18 14l-4 10h-6l-2-8H38l-4 8h-6l1-8c-8 0-14 2-21 2z"/></symbol>
+    <symbol id="s-heron" viewBox="0 0 100 80"><path fill="#13262d" d="M30 10c6-4 12 0 10 6l-6 14c10-2 24 2 30 12 4 6 2 10-6 12l-14 2-2 22h-3l1-22-6-1-6 23h-3l6-24c-8-4-10-12-6-20l4-10-14 6z"/></symbol>
+    <symbol id="s-deer" viewBox="0 0 100 80"><path fill="#24331f" d="M62 4l2 8 6-6-2 9 8-3-8 8c4 2 6 6 4 9l-8-1-4 14c4 10 0 20-2 30h-4l1-20-14 2-4 18h-4l1-20c-6-2-10-8-8-16 4-8 16-8 26-6l4-10-4-4 4-6z"/></symbol>
+    <symbol id="s-owl" viewBox="0 0 100 80"><path fill="#0a1218" d="M36 12l6 8h16l6-8v14c6 6 8 16 6 28-2 12-10 20-20 20S32 66 30 54c-2-12 0-22 6-28z"/><circle cx="43" cy="32" r="5" fill="#f6d36b"/><circle cx="57" cy="32" r="5" fill="#f6d36b"/></symbol>
+    <symbol id="s-bfly" viewBox="0 0 100 80"><path fill="#3b2a52" d="M50 30c-8-20-34-26-36-10-1 10 14 16 30 14-14 6-22 20-12 26 8 4 16-6 18-18 2 12 10 22 18 18 10-6 2-20-12-26 16 2 31-4 30-14-2-16-28-10-36 10z"/></symbol>
+    <symbol id="s-turtle" viewBox="0 0 100 60"><path fill="#24331f" d="M22 40c0-14 14-24 30-24s28 10 28 24zM80 36c6-4 12-2 14 2-2 4-8 6-14 4zM26 40l-6 10h8l4-10zM66 40l4 10h8l-6-10z"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="brand"><span class="brand-mark"><svg width="20" height="20"><use href="#i-leaf"/></svg></span>WildLens</div>
+      <p class="eyebrow">Community wildlife mapping</p>
+      <h1 style="margin-top:14px">Every sighting <em>finds its place</em> on the map.</h1>
+      <p class="lede">WildLens turns the photos you already take into a shared, living field guide. Snap a fox, a heron, or a butterfly on your walk, and its GPS data pins the sighting to a map anyone can explore.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#demo">Live demo →</a>
+        <a class="btn btn-ghost" href="https://github.com/hummus03/wildlens">View the code</a>
+      </div>
+      <div class="chips">
+        <span class="chip">Next.js 14</span><span class="chip">TypeScript</span><span class="chip">Tailwind CSS</span><span class="chip">Prisma</span><span class="chip">NextAuth</span><span class="chip">Google Maps</span><span class="chip">Flask ML</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-label="WildLens app screens: map and feed">
+      <!-- Map phone -->
+      <div class="phone p1"><div class="screen">
+        <div class="notch"></div>
+        <div class="app-head"><b>WildLens</b><span class="avatar"></span></div>
+        <div class="app-body">
+          <div class="map">
+            <svg class="terrain" viewBox="0 0 240 360" preserveAspectRatio="xMidYMid slice">
+              <rect width="240" height="360" fill="#e6ecdf"/>
+              <path d="M-10 230c40-20 70 10 110-6s70-40 150-20v160H-10z" fill="#bcd9e4"/>
+              <path d="M20 40c30-10 70 0 80 30s-10 60-50 60S0 110 4 80 10 44 20 40z" fill="#cfe1c6"/>
+              <path d="M150 110c30-6 70 10 70 40s-30 40-60 34-40-20-36-40 10-30 26-34z" fill="#cfe1c6"/>
+              <path d="M-10 160 250 120M70 -10l30 380M180 -10l-20 380M-10 300l260-40" stroke="#fff" stroke-width="7" fill="none"/>
+              <path d="M-10 160 250 120M70 -10l30 380M180 -10l-20 380" stroke="#f4f1e6" stroke-width="2" fill="none" stroke-dasharray="6 6"/>
+            </svg>
+            <div class="filters"><span class="on">All species</span><span>Last 7 days</span></div>
+            <div class="pin" style="left:32%;top:30%"><div><i>🦊</i></div></div>
+            <div class="pin alt2" style="left:70%;top:62%"><div><i>🪶</i></div></div>
+            <div class="pin alt" style="left:76%;top:38%"><div><i>🦌</i></div></div>
+            <div class="pin" style="left:22%;top:58%"><div><i>🦋</i></div></div>
+            <div class="popup">
+              <span class="thumb ph ph-fox"></span>
+              <span><b>Red fox</b><small>2h ago</small></span>
+              <span class="go">Directions</span>
+            </div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <span class="tab on"><svg><use href="#i-map"/></svg>Map</span>
+          <span class="tab"><svg><use href="#i-compass"/></svg>Feed</span>
+          <span class="tab"><svg><use href="#i-plus"/></svg>Post</span>
+          <span class="tab"><svg><use href="#i-user"/></svg>Profile</span>
+        </div>
+      </div></div>
+
+      <!-- Feed phone -->
+      <div class="phone p2"><div class="screen">
+        <div class="notch"></div>
+        <div class="app-head"><b>WildLens</b><span class="avatar"></span></div>
+        <div class="app-body feed">
+          <h4>Feed</h4>
+          <p class="sub">Latest sightings from the community.</p>
+          <div class="grid2">
+            <div class="fcard"><div class="ph ph-heron"><svg class="sil" viewBox="0 0 100 80"><use href="#s-heron"/></svg></div><div class="meta"><b>Heron</b><small>Open post →</small></div></div>
+            <div class="fcard"><div class="ph ph-owl"><svg class="sil" viewBox="0 0 100 80"><use href="#s-owl"/></svg></div><div class="meta"><b>Owl</b><small>Open post →</small></div></div>
+            <div class="fcard"><div class="ph ph-deer"><svg class="sil" viewBox="0 0 100 80"><use href="#s-deer"/></svg></div><div class="meta"><b>Deer</b><small>Open post →</small></div></div>
+            <div class="fcard"><div class="ph ph-bfly"><svg class="sil" viewBox="0 0 100 80"><use href="#s-bfly"/></svg></div><div class="meta"><b>Butterfly</b><small>Open post →</small></div></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <span class="tab"><svg><use href="#i-map"/></svg>Map</span>
+          <span class="tab on"><svg><use href="#i-compass"/></svg>Feed</span>
+          <span class="tab"><svg><use href="#i-plus"/></svg>Post</span>
+          <span class="tab"><svg><use href="#i-user"/></svg>Profile</span>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>From shutter to shared map in three steps.</h2>
+      <p>No dropping pins by hand and no typing coordinates. The photo already knows where it was taken.</p>
+    </div>
+    <div class="steps">
+      <article class="step">
+        <div class="phone"><div class="screen">
+          <div class="notch"></div>
+          <div class="app-head"><b>WildLens</b><span class="avatar"></span></div>
+          <div class="app-body newpost">
+            <h4>New post</h4>
+            <div class="np-photo ph ph-turtle"><span class="gps"><svg width="10" height="10"><use href="#i-pin"/></svg>GPS 42.3601, −71.0942</span><svg class="sil" viewBox="0 0 100 60"><use href="#s-turtle"/></svg></div>
+            <div class="field"><small>Caption</small>Sunning on the pond rocks</div>
+            <div class="field"><small>Species</small>Turtle ▾</div>
+          </div>
+          <div class="tabbar"><span class="tab"><svg><use href="#i-map"/></svg>Map</span><span class="tab"><svg><use href="#i-compass"/></svg>Feed</span><span class="tab on"><svg><use href="#i-plus"/></svg>Post</span><span class="tab"><svg><use href="#i-user"/></svg>Profile</span></div>
+        </div></div>
+        <div><p class="step-num">01</p><h3>Snap and upload</h3><p>Choose a photo, and WildLens reads the location from its EXIF metadata, including iPhone HEIC files.</p></div>
+      </article>
+
+      <article class="step">
+        <div class="phone"><div class="screen">
+          <div class="notch"></div>
+          <div class="app-head"><b>WildLens</b><span class="avatar"></span></div>
+          <div class="app-body newpost">
+            <h4>New post</h4>
+            <div class="np-photo ph ph-turtle"><svg class="sil" viewBox="0 0 100 60"><use href="#s-turtle"/></svg></div>
+            <div class="ok"><svg width="13" height="13"><use href="#i-check"/></svg>Wildlife detected</div>
+            <div class="submit">Share sighting</div>
+          </div>
+          <div class="tabbar"><span class="tab"><svg><use href="#i-map"/></svg>Map</span><span class="tab"><svg><use href="#i-compass"/></svg>Feed</span><span class="tab on"><svg><use href="#i-plus"/></svg>Post</span><span class="tab"><svg><use href="#i-user"/></svg>Profile</span></div>
+        </div></div>
+        <div><p class="step-num">02</p><h3>Verified as wildlife</h3><p>An image classifier checks that the photo actually shows an animal before it goes live, which keeps the map free of selfies and screenshots.</p></div>
+      </article>
+
+      <article class="step">
+        <div class="phone"><div class="screen">
+          <div class="notch"></div>
+          <div class="app-head"><b>WildLens</b><span class="avatar"></span></div>
+          <div class="app-body">
+            <div class="map">
+              <svg class="terrain" viewBox="0 0 240 360" preserveAspectRatio="xMidYMid slice">
+                <rect width="240" height="360" fill="#e6ecdf"/>
+                <path d="M60 140c30-20 90-20 110 10s0 70-50 70-80-60-60-80z" fill="#bcd9e4"/>
+                <path d="M-10 60 250 90M120 -10v380M-10 290l260-30" stroke="#fff" stroke-width="7" fill="none"/>
+              </svg>
+              <div class="filters"><span>Turtle</span><span class="on">Last 24 hours</span></div>
+              <div class="pin" style="left:46%;top:52%"><div><i>🐢</i></div></div>
+              <div class="popup"><span class="thumb ph ph-turtle"></span><span><b>Turtle</b><small>@you · just now</small></span><span class="go">Directions</span></div>
+            </div>
+          </div>
+          <div class="tabbar"><span class="tab on"><svg><use href="#i-map"/></svg>Map</span><span class="tab"><svg><use href="#i-compass"/></svg>Feed</span><span class="tab"><svg><use href="#i-plus"/></svg>Post</span><span class="tab"><svg><use href="#i-user"/></svg>Profile</span></div>
+        </div></div>
+        <div><p class="step-num">03</p><h3>Pinned for everyone</h3><p>The sighting appears on the shared map and in the feed, where others can filter, like, comment, and get directions to the spot.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Features</p>
+      <h2>Built for the walk, not the desk.</h2>
+    </div>
+    <div class="features">
+      <div class="feature"><div class="ficon"><svg><use href="#i-map"/></svg></div><h3>Live sightings map</h3><p>Google Maps with custom markers for every post. Tap a pin to see the photo, who spotted it, and when.</p></div>
+      <div class="feature"><div class="ficon"><svg><use href="#i-filter"/></svg></div><h3>Species and time filters</h3><p>Narrow the map to a single species, or to the last 24 hours, 7 days, or 30 days, to see what's active right now.</p></div>
+      <div class="feature"><div class="ficon"><svg><use href="#i-pin"/></svg></div><h3>Automatic GPS</h3><p>Location is pulled straight from photo EXIF data with exifr, with clear guidance when a photo has no location attached.</p></div>
+      <div class="feature"><div class="ficon"><svg><use href="#i-scan"/></svg></div><h3>ML wildlife check</h3><p>Uploads pass through a Flask image classifier proxied by the Next.js API, so only real wildlife makes it to the map.</p></div>
+      <div class="feature"><div class="ficon"><svg><use href="#i-heart"/></svg></div><h3>Likes and comments</h3><p>A community feed where every sighting has its own page for likes and conversation.</p></div>
+      <div class="feature"><div class="ficon"><svg><use href="#i-nav"/></svg></div><h3>Directions to the spot</h3><p>Turn any sighting into a route, so you can go and see it for yourself.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tech" style="padding-top:0">
+  <div class="wrap">
+    <div class="band">
+      <div>
+        <p class="eyebrow">Under the hood</p>
+        <h2 style="font-size:clamp(28px,3.6vw,40px);margin-top:12px">A full-stack TypeScript app with a pluggable ML service.</h2>
+        <ul class="arch">
+          <li>App Router pages for map, feed, post, and profile, plus REST-style route handlers under <code>/api</code>.</li>
+          <li>Prisma ORM over a zero-config SQLite file, with posts, species, comments, and likes modeled relationally.</li>
+          <li>Credentials auth with NextAuth and bcrypt-hashed passwords.</li>
+          <li>The ML check is optional: <code>/api/ml/*</code> proxies to Flask, and the app still runs without it.</li>
+        </ul>
+      </div>
+      <div class="stack">
+        <div><b>Next.js 14</b><span>App Router · React 18</span></div>
+        <div><b>TypeScript</b><span>End-to-end types</span></div>
+        <div><b>Tailwind CSS</b><span>Custom forest palette</span></div>
+        <div><b>Prisma</b><span>SQLite · migrations</span></div>
+        <div><b>NextAuth</b><span>Credentials · bcrypt</span></div>
+        <div><b>Google Maps</b><span>Markers · directions</span></div>
+        <div><b>Flask</b><span>Image classifier</span></div>
+        <div><b>exifr</b><span>JPEG / HEIC GPS</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="closing" id="demo">
+  <div class="wrap">
+    <h2>Go outside. Look closer. Share what you find.</h2>
+    <p>WildLens is an open-source project exploring how everyday photos can become a community map of the wildlife around us.</p>
+    <div class="cta-row" style="margin-top:28px">
+      <a class="btn btn-primary" href="https://github.com/hummus03/wildlens">See it on GitHub →</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap"><span>WildLens</span><span>Built with Next.js, Prisma &amp; Tailwind CSS</span></div>
+</footer>
+
+</body>
+</html>
