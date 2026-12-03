@@ -265,7 +265,7 @@ export function PhotoMap() {
             <MarkerF
               key={loc.id}
               position={{ lat: loc.latitude, lng: loc.longitude }}
-              icon={`http://maps.google.com/mapfiles/ms/icons/${loc.color}-dot.png`}
+              icon={`https://maps.google.com/mapfiles/ms/icons/${loc.color}-dot.png`}
               onClick={() => onMarkerClick(loc)}
             />
           ))}
