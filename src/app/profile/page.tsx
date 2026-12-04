@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera, Loader2, User } from "lucide-react";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -71,15 +71,18 @@ export default function ProfilePage() {
         <div className="relative -mt-16 flex flex-col items-center px-4 pb-8">
           <div className="relative">
             <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-card bg-background shadow-soft">
-              <Image
-                src={
-                  session.user.profilePicture ||
-                  "https://upload.wikimedia.org/wikipedia/commons/2/2c/Default_pfp.svg"
-                }
-                alt=""
-                fill
-                className="object-cover"
-              />
+              {session.user.profilePicture ? (
+                <Image
+                  src={session.user.profilePicture}
+                  alt=""
+                  fill
+                  className="object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-muted">
+                  <User className="h-12 w-12" />
+                </div>
+              )}
             </div>
             <label className="absolute bottom-0 right-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-accent text-white shadow-soft hover:bg-accent-hover">
               <Camera className="h-4 w-4" />
